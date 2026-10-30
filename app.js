@@ -6,13 +6,13 @@
 (function () {
   "use strict";
 
-  /* Phase 1 checkout configuration. Prices are per book; null means unknown.
-     Product language and delivery destination are deliberately independent. */
+  /* Prices are per book; printed-book pricing follows the delivery country.
+     E-book pricing is independent of delivery destination. */
   var CHECKOUT = {
     variants: {
-      "physical-UA": { id: "physical-ua", format: "physical", language: "UA", currency: "UAH", price: 1200 },
-      "ebook-UA": { id: "ebook-ua", format: "ebook", language: "UA", currency: "UAH", price: 900 },
-      "physical-EN": { id: "physical-en", format: "physical", language: "EN", currency: "EUR", price: 35 },
+      "physical-UA": { id: "physical-ua", format: "physical", language: "UA", currency: "UAH", price: 1200, internationalPrice: { currency: "PLN", price: 150 } },
+      "ebook-UA": { id: "ebook-ua", format: "ebook", language: "UA", currency: "EUR", price: 20 },
+      "physical-EN": { id: "physical-en", format: "physical", language: "EN", currency: "EUR", price: 35, unavailableCountries: ["UA"] },
     },
     cover: "assets/cover.png",
     ebookOrderForm: {
@@ -36,7 +36,7 @@
         postal: "1057800513", region: "252242427", comment: "1159017944",
       },
     },
-    // Local country list only; shipping rates and country-specific rules are not configured.
+    // Local country list; shipping rates are not configured.
     countries: [
       { code: "UA", label: { UA: "Україна", EN: "Ukraine" } },
       { code: "PL", label: { UA: "Польща", EN: "Poland" } },
@@ -803,7 +803,7 @@
     var co = {
       selectedVariant: "physical-UA",
       customer: { firstName: "", lastName: "", email: "", phone: "", comment: "" },
-      deliveryCountry: "UA",
+      deliveryCountry: "",
       ukrainianDelivery: { city: "", branch: "" },
       internationalDelivery: { city: "", street: "", building: "", apartment: "", address2: "", postal: "", region: "" },
     };
@@ -820,11 +820,11 @@
     var orderRevision = 0;
 
     function renderOrderStatus() {
-      coPay.disabled = orderState === "sending" || !hasPrice(currentVariant());
+      coPay.disabled = orderState === "sending" || !isAvailable(currentVariant()) || !hasPrice(currentVariant());
       coPay.textContent = t(orderState === "sending" ? "orderSending" : orderState === "sent" ? "orderSent" : "pay");
       coForm.setAttribute("aria-busy", String(orderState === "sending"));
       document.getElementById("co-payment-note").textContent = t(
-        orderState === "sent" ? "orderSentNote" : orderState === "error" ? "orderError" : "paymentInstructions"
+        needsDeliveryCountry(currentVariant()) ? "chooseCountryForPrice" : !isAvailable(currentVariant()) ? "editionUnavailableHelp" : orderState === "sent" ? "orderSentNote" : orderState === "error" ? "orderError" : "paymentInstructions"
       );
     }
 
@@ -889,7 +889,23 @@
     }
 
     function currentVariant() {
-      return CHECKOUT.variants[co.selectedVariant];
+      return pricedVariant(co.selectedVariant);
+    }
+
+    function pricedVariant(key) {
+      var variant = CHECKOUT.variants[key];
+      if (variant.format === "ebook") return variant;
+      if (needsDeliveryCountry(variant)) return Object.assign({}, variant, { price: null });
+      var price = co.deliveryCountry === "UA" ? variant.ukrainePrice : variant.internationalPrice;
+      return price ? Object.assign({}, variant, price) : variant;
+    }
+
+    function needsDeliveryCountry(variant) {
+      return variant.format === "physical" && !co.deliveryCountry;
+    }
+
+    function isAvailable(variant) {
+      return !variant.unavailableCountries || variant.unavailableCountries.indexOf(co.deliveryCountry) === -1;
     }
 
     function hasPrice(variant) {
@@ -897,6 +913,7 @@
     }
 
     function priceLabel(variant) {
+      if (needsDeliveryCountry(variant)) return t("chooseCountryForPrice");
       if (!hasPrice(variant)) return t("priceTbd");
       return new Intl.NumberFormat(t("locale"), {
         style: "currency",
@@ -907,6 +924,7 @@
 
     function deliveryMode() {
       if (currentVariant().format === "ebook") return "ebook";
+      if (!co.deliveryCountry) return "pending";
       return co.deliveryCountry === "UA" ? "ukraine" : "international";
     }
 
@@ -934,6 +952,12 @@
         host.appendChild(label);
         variantCards[key] = { radio: radio, language: language, format: format, price: price };
       });
+      var placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.disabled = true;
+      placeholder.hidden = true;
+      coCountry.appendChild(placeholder);
+      countryOptions[""] = placeholder;
       CHECKOUT.countries.forEach(function (country) {
         var option = document.createElement("option");
         option.value = country.code;
@@ -1020,16 +1044,16 @@
       document.getElementById("os-language").textContent = t(variant.language === "UA" ? "langUA" : "langEN");
       document.getElementById("os-format").textContent = t(variant.format === "physical" ? "physical" : "ebook");
       document.getElementById("os-unit").textContent = priceLabel(variant);
-      document.getElementById("os-delivery-row").hidden = mode === "ebook";
-      document.getElementById("os-delivery").textContent = mode === "ebook" ? "" : t(mode === "ukraine" ? "ukraineShipping" : "internationalShipping");
+      document.getElementById("os-delivery-row").hidden = mode === "ebook" || mode === "pending";
+      document.getElementById("os-delivery").textContent = mode === "ebook" || mode === "pending" ? "" : t(mode === "ukraine" ? "ukraineShipping" : "internationalShipping");
       if (mode === "ukraine") {
         var destination = [];
         if (co.ukrainianDelivery.city.trim()) destination.push(t("uaCity") + ": " + co.ukrainianDelivery.city.trim());
         if (co.ukrainianDelivery.branch.trim()) destination.push(t("branchLabel") + ": " + co.ukrainianDelivery.branch.trim());
         if (destination.length) document.getElementById("os-delivery").textContent += " " + destination.join(", ");
       }
-      document.getElementById("os-subtotal-row").hidden = !hasPrice(variant);
-      document.getElementById("os-subtotal").textContent = hasPrice(variant) ? priceLabel(variant) : "";
+      document.getElementById("os-subtotal-row").hidden = !isAvailable(variant) || !hasPrice(variant);
+      document.getElementById("os-subtotal").textContent = isAvailable(variant) && hasPrice(variant) ? priceLabel(variant) : "";
       document.getElementById("co-fulfillment-note").textContent = t(mode === "ebook" ? "ebookFulfillment" : "printedFulfillment");
       renderOrderStatus();
     }
@@ -1037,14 +1061,18 @@
     function renderCheckout() {
       Object.keys(variantCards).forEach(function (key) {
         var card = variantCards[key];
-        var variant = CHECKOUT.variants[key];
+        var variant = pricedVariant(key);
         card.radio.checked = key === co.selectedVariant;
         card.language.textContent = t(variant.language === "UA" ? "langUA" : "langEN");
         card.format.textContent = t(variant.format === "physical" ? "physical" : "ebook");
         card.price.textContent = priceLabel(variant);
       });
+      countryOptions[""].textContent = t("countryPlaceholder");
       CHECKOUT.countries.forEach(function (country) {
-        countryOptions[country.code].textContent = country.label[Lang.get()];
+        var option = countryOptions[country.code];
+        var excluded = currentVariant().unavailableCountries || [];
+        option.textContent = country.label[Lang.get()];
+        option.hidden = option.disabled = excluded.indexOf(country.code) !== -1;
       });
       renderFields();
       renderSummary();
@@ -1102,14 +1130,19 @@
       if (event.target.name === "variant") {
         if (!Object.prototype.hasOwnProperty.call(CHECKOUT.variants, event.target.value)) return;
         co.selectedVariant = event.target.value;
+        if (!isAvailable(currentVariant())) co.deliveryCountry = "";
         resetOrderStatus();
         renderCheckout();
       } else updateField(event);
     });
     coForm.addEventListener("submit", async function (event) {
       event.preventDefault();
-      if (orderState === "sending" || !hasPrice(currentVariant())) return;
-      var mode = deliveryMode();
+      if (needsDeliveryCountry(currentVariant())) {
+        showError(coCountry, "requiredError");
+        coCountry.focus();
+        return;
+      }
+      if (orderState === "sending" || !isAvailable(currentVariant()) || !hasPrice(currentVariant())) return;
       var firstInvalid = null;
       coForm.querySelectorAll("[data-co-field]").forEach(function (field) {
         if (field.disabled) return;
@@ -1119,14 +1152,17 @@
         showError(field, key);
         if (key && !firstInvalid) firstInvalid = field;
       });
+      // Recheck after reading form values in case autofill changed the country.
+      if (!isAvailable(currentVariant())) return;
       if (firstInvalid) {
         firstInvalid.focus();
         return;
       }
+      var mode = deliveryMode();
       var variant = currentVariant();
       var edition = (variant.language === "UA" ? "Ukrainian" : "English") + (mode === "ebook" ? " — E-book" : " — Printed Book");
       var answers = {
-        country: CHECKOUT.countries.find(function (country) { return country.code === co.deliveryCountry; }).label.EN,
+        country: mode === "ebook" ? "" : CHECKOUT.countries.find(function (country) { return country.code === co.deliveryCountry; }).label.EN,
         firstName: co.customer.firstName.trim(), lastName: co.customer.lastName.trim(),
         phone: mode === "ukraine" ? co.customer.phone.trim().replace(/[ ()-]/g, "") : co.customer.phone.trim(), email: co.customer.email.trim(),
         comment: "Book: " + edition + (co.customer.comment.trim() ? "\n\n" + co.customer.comment.trim() : ""),

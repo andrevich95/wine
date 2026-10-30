@@ -369,6 +369,11 @@
 
 
             <form class="checkout__form" id="co-form" novalidate>
+              <label class="cf checkout__destination" data-co-visible="printed">
+                <span class="cf__label"><span data-i18n="country"></span> <span data-required-mark aria-hidden="true">*</span></span>
+                <select id="co-country" name="country" data-co-field="deliveryCountry" data-required-when="printed" required autocomplete="country"></select>
+              </label>
+
               <!-- BookVariantSelector: one radio group, exactly three configured editions. -->
               <fieldset class="options checkout__variants">
                 <legend class="options__legend" data-i18n="step1"></legend>
@@ -381,10 +386,7 @@
                   <!-- CustomerInformationForm -->
                   <fieldset class="fields">
                     <legend class="step__title" data-i18n="step2"></legend>
-                    <label class="cf" data-co-visible="printed">
-                      <span class="cf__label"><span data-i18n="country"></span> <span data-required-mark aria-hidden="true">*</span></span>
-                      <select id="co-country" name="country" data-co-field="deliveryCountry" data-required-when="printed" required autocomplete="country"></select>
-                    </label>
+
                     <p class="step__note cf--wide" id="co-name-hint" data-co-visible="ukraine" data-i18n="ukrainianNameHint"></p>
                     <label class="cf">
                       <span class="cf__label"><span data-i18n="firstName"></span> <span data-required-mark aria-hidden="true">*</span></span>

@@ -118,22 +118,24 @@ function setup(language = 'UA', configure = () => {}, submit = async () => ({ ty
   return { context, document, form, get, change, select, translate, active, opened, requests, copied, proceed: () => form.dispatchEvent({ type: 'submit', preventDefault() {} }) };
 }
 
-test('exactly three native-radio variants with existing prices and no English e-book', () => {
+test('exactly three native-radio variants with configured prices and no English e-book', () => {
   const s = setup();
   const radios = s.form.querySelectorAll('[name="variant"]');
   assert.deepEqual(radios.map(r => r.value), ['physical-UA', 'ebook-UA', 'physical-EN']);
   assert.ok(radios.every(r => r.type === 'radio'));
   assert.equal(s.context.CHECKOUT.variants['physical-UA'].price, 1200);
-  assert.equal(s.context.CHECKOUT.variants['ebook-UA'].price, 900);
+  assert.equal(s.context.CHECKOUT.variants['ebook-UA'].price, 20);
+  assert.equal(s.context.CHECKOUT.variants['ebook-UA'].currency, 'EUR');
   assert.equal(s.context.CHECKOUT.variants['physical-EN'].price, 35);
   s.select('ebook-EN');
   assert.equal(s.context.co.selectedVariant, 'physical-UA');
 });
 
-test('both printed books support Ukraine and international addresses independently', () => {
+test('delivery fields follow the destination while both printed editions support international delivery', () => {
   const s = setup();
-  assert.equal(s.get('co-country').value, 'UA');
+  assert.equal(s.get('co-country').value, '');
   for (const variant of ['physical-UA', 'physical-EN']) {
+    s.change('co-country', 'PL');
     s.select(variant);
     s.change('co-country', 'UA');
     assert.ok(!s.get('co-ukrainian-delivery').hidden);
@@ -199,6 +201,7 @@ test('variant, country, customer and address data survive option and interface-l
 test('missing prices have localized placeholders and no calculated subtotal', () => {
   for (const language of ['UA','EN']) {
     const s = setup(language, config => { config.variants['physical-UA'].price = null; });
+    s.change('co-country', 'UA');
     const expected = language === 'UA' ? 'Ціну буде додано' : 'Price coming soon';
     assert.equal(s.get('os-unit').textContent, expected);
     assert.equal(s.context.variantCards['physical-UA'].price.textContent, expected);
@@ -245,10 +248,11 @@ test('all checkout paths use one submit button, validate, and have complete tran
   for (const language of ['UA','EN']) {
     s.translate(language);
     for (const variant of ['physical-UA','ebook-UA','physical-EN']) {
+      if (variant === 'physical-EN') s.change('co-country', 'PL');
       s.select(variant);
       for (const country of ['UA','PL']) {
         if (variant !== 'ebook-UA') s.change('co-country', country);
-        assert.equal(s.get('co-pay').disabled, false);
+        assert.equal(s.get('co-pay').disabled, variant === 'physical-EN' && country === 'UA');
         assert.equal(s.get('co-pay').type, 'submit');
         let prevented = false;
         await s.form.dispatchEvent({ type: 'submit', preventDefault() { prevented = true; } });
@@ -274,8 +278,9 @@ function error(s, id) { return s.get(id + '-error').textContent; }
 
 test('manual Ukraine fields validate on blur, correct live, and localize accessibly', () => {
   const s = setup();
+  s.change('co-country', 'UA');
   assert.ok(s.form.querySelectorAll('[data-co-field]').every(f => f.getAttribute('aria-invalid') === 'false'));
-  for (const variant of ['physical-UA', 'physical-EN']) {
+  for (const variant of ['physical-UA']) {
     s.select(variant);
     for (const id of ['co-first-name','co-last-name']) {
       for (const name of ['Ґанна', 'Єва', 'Ілля', 'Ївга', 'Анна-Марія', "Лук’ян", "Лукʼян", "Лук'ян", 'Олена Марія']) {
@@ -319,6 +324,7 @@ test('manual Ukraine fields validate on blur, correct live, and localize accessi
 
 test('switches clear irrelevant errors and summaries while retaining manual values', () => {
   const s = setup();
+  s.change('co-country', 'UA');
   blur(s, 'co-first-name', 'Anna');
   blur(s, 'co-last-name', 'Smith');
   blur(s, 'co-phone', '+48123456789');
@@ -341,12 +347,13 @@ test('switches clear irrelevant errors and summaries while retaining manual valu
   blur(s, 'co-first-name', 'Anna123'); assert.equal(error(s, 'co-first-name'), '');
   blur(s, 'co-email', ''); assert.ok(error(s, 'co-email'));
   assert.equal(s.get('os-delivery').textContent, '');
-  s.select('physical-EN');
+  s.select('physical-UA');
   assert.equal(s.get('co-ua-branch').value, '25');
   assert.ok(s.get('os-delivery').textContent.includes('25'));
 });
 
 function fillUkraine(s) {
+  s.change('co-country', 'UA');
   for (const [id, value] of Object.entries({
     'co-first-name': 'Анна-Марія', 'co-last-name': 'Лук’яненко',
     'co-phone': '+380 (50) 123-45-67', 'co-email': ' reader@example.com ',
@@ -361,13 +368,13 @@ function assertAnswers(request, expected) {
   for (const [id, value] of Object.entries(expected)) assert.equal(request.options.body.get('entry.' + id), value);
 }
 
-test('Proceed validates and posts Ukrainian orders for both printed editions without opening a tab', async () => {
+test('Proceed validates and posts Ukrainian printed orders without opening a tab', async () => {
   for (const language of ['UA', 'EN']) {
-    for (const variant of ['physical-UA', 'physical-EN']) {
+    for (const variant of ['physical-UA']) {
       const s = setup(language);
       await s.proceed();
       assert.equal(s.requests.length, 0);
-      assert.equal(s.document.activeElement.id, 'co-first-name');
+      assert.equal(s.document.activeElement.id, 'co-country');
       fillUkraine(s);
       s.select(variant);
       await s.proceed();
@@ -398,8 +405,8 @@ test('Proceed validates and posts Ukrainian orders for both printed editions wit
 test('international printed orders map every country and address field to the international table', async () => {
   for (const variant of ['physical-UA', 'physical-EN']) {
     const s = setup('EN');
-    s.select(variant);
     s.change('co-country', 'PL');
+    s.select(variant);
     for (const [id, value] of Object.entries({
       'co-first-name': 'Anna', 'co-last-name': 'Reader', 'co-phone': '+48 (000) 000-000',
       'co-email': ' reader@example.com ', 'co-city': 'Test city', 'co-street': 'A & B Street',
@@ -594,4 +601,169 @@ test('short IDs preserve leading zeros and surname, avoid local collisions, and 
   assert.equal(s.get('payment-order-id').textContent, 'AB2345-Smith-Jones');
   assert.equal(s.requests[1].options.body.get('entry.777020657'), 'AB2345-Smith-Jones');
   assert.equal(values.length, 0);
+});
+
+
+test('country pricing updates edition cards and summary consistently in both interface languages', () => {
+  const s = setup();
+  for (const language of ['UA', 'EN']) {
+    s.translate(language);
+    const locale = language === 'UA' ? 'uk-UA' : 'en-GB';
+    for (const country of s.context.CHECKOUT.countries) {
+      s.select('physical-UA');
+      s.change('co-country', country.code);
+      const expected = {
+        'physical-UA': country.code === 'UA' ? [1200, 'UAH'] : [150, 'PLN'],
+        'physical-EN': [35, 'EUR'],
+        'ebook-UA': [20, 'EUR'],
+      };
+      for (const [key, [price, currency]] of Object.entries(expected)) {
+        const label = new Intl.NumberFormat(locale, {style: 'currency', currency, minimumFractionDigits: 0}).format(price);
+        assert.equal(s.context.variantCards[key].price.textContent, label);
+        s.select(key);
+        if (key === 'physical-EN' && country.code === 'UA') {
+          assert.equal(s.get('co-country').value, '');
+          assert.equal(s.get('os-unit').textContent, s.context.window.CHECKOUT_COPY[language].chooseCountryForPrice);
+          assert.ok(s.get('os-subtotal-row').hidden);
+          continue;
+        }
+        assert.equal(s.get('os-unit').textContent, label);
+        assert.equal(s.get('os-subtotal').textContent, label);
+        assert.equal(s.context.currentVariant().price, price);
+        assert.equal(s.context.currentVariant().currency, currency);
+      }
+    }
+  }
+  s.select('physical-UA');
+  s.change('co-country', 'UA');
+  assert.equal(s.context.currentVariant().price, 1200, 'returning to Ukraine restores UAH pricing');
+  assert.equal(s.context.currentVariant().currency, 'UAH');
+});
+
+
+test('English print hides Ukraine in the delivery dropdown and prevents invalid submissions', async () => {
+  const s = setup('EN');
+  fillUkraine(s);
+  assert.equal(s.context.variantCards['physical-EN'].radio.disabled, false);
+  s.select('physical-EN');
+  assert.equal(s.context.co.selectedVariant, 'physical-EN');
+  assert.equal(s.get('co-country').value, '');
+  assert.ok(s.context.countryOptions.UA.hidden && s.context.countryOptions.UA.disabled);
+  assert.equal(s.context.countryOptions[''].textContent, 'Choose a delivery country');
+  await s.proceed();
+  assert.equal(s.requests.length, 0);
+  assert.equal(s.document.activeElement.id, 'co-country');
+  s.change('co-country', 'PL');
+  assert.equal(s.context.variantCards['physical-EN'].radio.disabled, false);
+  s.select('physical-EN');
+  for (const id of ['co-city', 'co-street', 'co-building']) s.change(id, 'Test');
+  assert.equal(s.context.currentVariant().price, 35);
+  s.change('co-country', 'UA');
+  assert.equal(s.context.co.selectedVariant, 'physical-EN', 'do not silently change the chosen edition');
+  assert.ok(s.get('co-pay').disabled);
+  assert.ok(s.get('os-subtotal-row').hidden);
+  assert.equal(s.get('os-subtotal').textContent, '');
+  assert.equal(s.get('os-unit').textContent, '€35');
+  assert.match(s.get('co-payment-note').textContent, /Choose another delivery country/);
+  await s.proceed();
+  assert.equal(s.requests.length, 0, 'submit guard also blocks Enter or scripted submit');
+  assert.ok(!s.get('payment-dialog').open);
+  s.translate('UA');
+  assert.match(s.get('co-payment-note').textContent, /лише за межами України/);
+  s.change('co-country', 'PL');
+  assert.equal(s.get('co-pay').disabled, false);
+  await s.proceed();
+  assert.equal(s.requests.length, 1);
+  assert.ok(s.requests[0].url.includes('1FAIpQLSfA2TMQS8GFPAEKAcxgBxgPwTEfGP7XO8s8cHvOLc2pMqOl1w'));
+  s.get('payment-dialog').close();
+  s.change('co-country', 'UA');
+  await s.proceed();
+  assert.equal(s.requests.length, 1, 'a previous submission cannot bypass country restrictions');
+  assert.ok(!s.get('payment-dialog').open);
+  s.select('ebook-UA');
+  assert.equal(s.get('co-pay').disabled, false);
+  assert.equal(s.context.currentVariant().price, 20);
+  assert.equal(s.context.currentVariant().currency, 'EUR');
+});
+
+
+test('autofilled country cannot submit English print to Ukraine without a change event', async () => {
+  const s = setup('EN');
+  fillUkraine(s);
+  s.change('co-country', 'PL');
+  s.select('physical-EN');
+  for (const id of ['co-city', 'co-street', 'co-building']) s.change(id, 'Test');
+  s.get('co-country').value = 'UA';
+  await s.proceed();
+  assert.equal(s.requests.length, 0);
+  assert.ok(s.get('co-pay').disabled);
+  assert.match(s.get('co-payment-note').textContent, /only outside Ukraine/);
+});
+
+
+test('Ukraine returns to the dropdown for Ukrainian print and valid foreign destinations are retained', () => {
+  const s = setup('EN');
+  s.select('physical-EN');
+  assert.ok(s.context.countryOptions.UA.hidden);
+  assert.deepEqual(s.get('co-country').options.filter(option => !option.hidden && !option.disabled).map(option => option.value),
+    Array.from(s.context.CHECKOUT.countries, country => country.code).filter(code => code !== 'UA'));
+  s.translate('UA');
+  assert.ok(s.context.countryOptions.UA.hidden);
+  assert.equal(s.context.countryOptions[''].textContent, 'Оберіть країну доставки');
+  s.select('physical-UA');
+  assert.equal(s.context.countryOptions.UA.hidden, false);
+  assert.equal(s.context.countryOptions.UA.disabled, false);
+  s.change('co-country', 'UA');
+  assert.equal(s.context.currentVariant().price, 1200);
+  s.change('co-country', 'DE');
+  s.select('physical-EN');
+  assert.equal(s.get('co-country').value, 'DE');
+  assert.equal(s.context.currentVariant().price, 35);
+});
+
+
+test('delivery country comes first and printed prices stay hidden until it is selected', async () => {
+  for (const language of ['UA', 'EN']) {
+    const s = setup(language);
+    assert.equal(s.get('co-country').value, '');
+    assert.equal(s.form.querySelectorAll('[data-co-field]')[0].id, 'co-country');
+    assert.ok(read('index.html').indexOf('id="co-country"') < read('index.html').indexOf('id="co-variants"'));
+    const prompt = s.context.window.CHECKOUT_COPY[language].chooseCountryForPrice;
+    for (const key of ['physical-UA', 'physical-EN']) assert.equal(s.context.variantCards[key].price.textContent, prompt);
+    assert.equal(s.get('os-unit').textContent, prompt);
+    assert.equal(s.get('os-subtotal').textContent, '');
+    assert.ok(s.get('os-subtotal-row').hidden);
+    assert.ok(s.get('os-delivery-row').hidden);
+    assert.ok(s.get('co-ukrainian-delivery').hidden);
+    assert.ok(s.get('co-international-delivery').hidden);
+    assert.ok(s.get('co-pay').disabled);
+    await s.proceed();
+    assert.equal(s.requests.length, 0);
+    assert.equal(s.document.activeElement.id, 'co-country');
+    s.change('co-country', 'UA');
+    assert.equal(s.context.currentVariant().price, 1200);
+    assert.equal(s.get('co-pay').disabled, false);
+    s.change('co-country', 'PL');
+    assert.equal(s.context.currentVariant().price, 150);
+    assert.equal(s.context.currentVariant().currency, 'PLN');
+  }
+});
+
+test('e-book can be ordered at 20 EUR without choosing a delivery country', async () => {
+  const s = setup('EN');
+  s.select('ebook-UA');
+  assert.equal(s.get('co-country').value, '');
+  assert.ok(s.get('co-country').disabled);
+  assert.equal(s.get('os-unit').textContent, '€20');
+  s.change('co-first-name', 'Anna');
+  s.change('co-last-name', 'Reader');
+  s.change('co-email', 'reader@example.com');
+  await s.proceed();
+  assert.equal(s.requests.length, 1);
+  assert.ok(s.requests[0].url.includes('1FAIpQLScMnV-1EPRyRzQu14mLskPbQNe2lI2omj1C5uZv6ZAOq1csFw'));
+  assert.ok(s.get('payment-dialog').open);
+  s.select('physical-UA');
+  assert.equal(s.get('co-country').disabled, false);
+  assert.equal(s.get('os-unit').textContent, 'Choose a delivery country to see the price');
+  assert.ok(s.get('co-pay').disabled);
 });
