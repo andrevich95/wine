@@ -852,7 +852,7 @@
       paymentDialog.lang = Lang.get() === "EN" ? "en" : "uk";
       document.getElementById("payment-order-id").textContent = paymentOrder.id;
       document.getElementById("payment-surname").textContent = paymentOrder.surname;
-      document.getElementById("payment-reference").textContent = paymentOrder.id;
+      document.getElementById("payment-reference").textContent = "Оплата за книгу згідно замовлення № " + paymentOrder.id;
     }
 
     function showPaymentDetails(order) {

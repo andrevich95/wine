@@ -528,11 +528,11 @@ test('every destination receives a unique ID matching the popup and exact transf
     assert.match(id, /^[A-Z]{2}[0-9]{4}-Лук’яненко$/);
     assert.ok(!ids.has(id)); ids.add(id);
     assert.equal(s.get('payment-order-id').textContent, id);
-    assert.equal(s.get('payment-reference').textContent, id);
-    assert.equal(s.get('payment-account').textContent, '27 1600 1462 1805 9774 5000 0001');
-    assert.match(s.get('payment-dialog').textContent, /Alona Kovalenko/);
-    assert.match(s.get('payment-dialog').textContent, /PPABPLPKXXX/);
-    assert.match(s.get('payment-dialog').textContent, /BNP Paribas/);
+    assert.equal(s.get('payment-reference').textContent, 'Оплата за книгу згідно замовлення № ' + id);
+    assert.equal(s.get('payment-account').textContent, 'UA723220010000026004380104412');
+    assert.match(s.get('payment-dialog').textContent, /ФОП Коваленко Ілона Анатоліївна/);
+    assert.match(s.get('payment-dialog').textContent, /3942712221/);
+    assert.match(s.get('payment-dialog').textContent, /АТ «УНІВЕРСАЛ БАНК»/);
     await s.get('payment-close').dispatchEvent({ type: 'click' });
     assert.equal(s.get('payment-dialog').open, false);
     assert.equal(s.document.activeElement.id, 'co-pay');
@@ -543,7 +543,7 @@ test('every destination receives a unique ID matching the popup and exact transf
     s.translate('UA');
     assert.equal(s.get('payment-title').textContent, 'Реквізити для оплати');
     assert.equal(s.get('payment-dialog').lang, 'uk');
-    assert.equal(s.get('payment-reference').textContent, id);
+    assert.equal(s.get('payment-reference').textContent, 'Оплата за книгу згідно замовлення № ' + id);
     s.change('co-last-name', 'Коваленко');
     await s.proceed();
     assert.equal(s.requests.length, 2);
@@ -592,7 +592,7 @@ test('short IDs preserve leading zeros and surname, avoid local collisions, and 
   s.change('co-last-name', ' Smith-Jones ');
   await s.proceed();
   assert.equal(s.get('payment-order-id').textContent, 'AA0000-Smith-Jones');
-  assert.equal(s.get('payment-reference').textContent, 'AA0000-Smith-Jones');
+  assert.equal(s.get('payment-reference').textContent, 'Оплата за книгу згідно замовлення № AA0000-Smith-Jones');
   assert.equal(s.requests[0].options.body.get('entry.777020657'), 'AA0000-Smith-Jones');
   await s.proceed();
   assert.equal(s.requests.length, 1);
