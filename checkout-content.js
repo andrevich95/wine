@@ -29,6 +29,12 @@ window.CHECKOUT_COPY = {
       "Це чесна історія про втому, пошук внутрішньої опори й маленькі зміни, які з часом стають великими.",
     aboutHeading: "«Подорож трансформацій» — психологічна проза без пафосу й готових рецептів.",
     aboutQuote: "Це книга, яку читають не для того, щоб знайти готові відповіді, а щоб почути власні.",
+    bookStoryHeading: "Від авторки",
+    bookStory1: "Ми часто шукаємо відповіді в інших містах і країнах, сподіваючись, що зміна пейзажу за вікном змінить і краєвид у нашій душі. Я теж колись вирушала в подорожі, щоб утекти від того, з чим не хотілося зустрічатися. Поки не зрозуміла: від себе далеко не заїдеш.",
+    bookStory2: "Ця книжка — моя особиста історія криз, трансформацій і пошуку власної течії. Без успішного успіху, готових рецептів і красивої картинки. Зі справжніми переживаннями, яскравими подорожами, психологічними відкриттями та інструментами, які допомагали мені краще розуміти себе й проходити складні періоди.",
+    bookStory3: "Я розповідаю про непрості внутрішні процеси простою мовою, без складних психологічних термінів і повчань. Ділюся тим, що пережила, що зрозуміла і що, можливо, стане корисним вам.",
+    bookStory4: "Це книжка про те, як перестати тікати від себе, навчитися бути на своєму боці й зрештою вирушати в подорож не для того, щоб утекти від життя, а щоб насолодитися ним.",
+    bookStory5: "Можливо, саме тут ви знайдете щось, що допоможе почути власну «живу течію».",
     authorHeading: "Привіт, я — Альона.",
     authorQuote:
       "«Подорож трансформацій» народилася не тому, що я знайшла всі відповіді. А тому, що сама довго їх шукала.",
@@ -150,6 +156,12 @@ window.CHECKOUT_COPY = {
       "“Journey of Transformations” — psychological prose without pathos or ready-made recipes.",
     aboutQuote:
       "This is a book you read not to find ready-made answers, but to hear your own.",
+    bookStoryHeading: "From the author",
+    bookStory1: "We often look for answers in other cities and countries, hoping that a change of scenery might also change the landscape within us. I, too, once set off on journeys to escape the things I wasn't ready to face, until I realized that I could never travel far enough to escape myself.",
+    bookStory2: "This book is my personal story of crises, transformations, and the search for my own current. No success stories, ready-made answers, or picture-perfect moments. Just honest experiences, vivid journeys, psychological insights, and tools that have helped me understand myself better and navigate difficult times.",
+    bookStory3: "I write about complex inner processes in simple, accessible language, without complicated psychological jargon. I share what I have been through, what I have come to understand, and what might be useful to you, too.",
+    bookStory4: "This is a book about learning to stop running from yourself, learning to be on your own side, and eventually setting off on a journey not to escape life, but simply to enjoy it.",
+    bookStory5: "Perhaps, within these pages, you will find something that resonates with you and helps you hear your own living current.",
     authorHeading: "Hi, I’m Alona.",
     authorQuote:
       "“Journey of Transformations” was born not because I’d found all the answers. But because I’d spent so long searching for them myself.",
