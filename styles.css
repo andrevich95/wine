@@ -1351,6 +1351,10 @@ html.is-choosing-language {
   margin-inline: auto;
 }
 
+.book-story .eyebrow {
+  text-align: center;
+}
+
 .book-story__copy {
   margin-top: 2rem;
   font-size: clamp(1.0625rem, 1.5vw, 1.125rem);
