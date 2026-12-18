@@ -17,13 +17,13 @@
     cover: "assets/cover.png",
     ebookOrderForm: {
       url: "https://docs.google.com/forms/d/e/1FAIpQLScMnV-1EPRyRzQu14mLskPbQNe2lI2omj1C5uZv6ZAOq1csFw/viewform",
-      entries: { orderId: "777020657", firstName: "307735541", email: "2044579426" },
+      entries: { orderId: "777020657", firstName: "307735541", email: "2044579426", phone_number: "1332984239" },
     },
     ukraineOrderForm: {
       url: "https://docs.google.com/forms/d/e/1FAIpQLSci-pms-g-hM0PcxCcMgZqMaycDPAwF8oSzfDbIgjMlz-rXRA/viewform",
       entries: {
         orderId: "1246459960", country: "1010262154", firstName: "307735541", lastName: "1551863023",
-        phone: "1061640817", email: "2044579426", city: "778705268",
+        phone_number: "1061640817", email: "2044579426", city: "778705268",
         branch: "665549530", comment: "1168496972",
       },
     },
@@ -31,7 +31,7 @@
       url: "https://docs.google.com/forms/d/e/1FAIpQLSfA2TMQS8GFPAEKAcxgBxgPwTEfGP7XO8s8cHvOLc2pMqOl1w/viewform",
       entries: {
         orderId: "581507591", country: "1010262154", firstName: "307735541", lastName: "1551863023",
-        phone: "1061640817", email: "2044579426", city: "778705268",
+        phone_number: "1061640817", email: "2044579426", city: "778705268",
         street: "665549530", building: "1168496972", address2: "720517786",
         postal: "1057800513", region: "252242427", comment: "1159017944",
       },
@@ -802,7 +802,7 @@
   if (coForm && window.CHECKOUT_COPY) {
     var co = {
       selectedVariant: "physical-UA",
-      customer: { firstName: "", lastName: "", email: "", phone: "", comment: "" },
+      customer: { firstName: "", lastName: "", email: "", phone_number: "", comment: "" },
       deliveryCountry: "",
       ukrainianDelivery: { city: "", branch: "" },
       internationalDelivery: { city: "", street: "", building: "", apartment: "", address2: "", postal: "", region: "" },
@@ -1164,7 +1164,7 @@
       var answers = {
         country: mode === "ebook" ? "" : CHECKOUT.countries.find(function (country) { return country.code === co.deliveryCountry; }).label.EN,
         firstName: co.customer.firstName.trim(), lastName: co.customer.lastName.trim(),
-        phone: mode === "ukraine" ? co.customer.phone.trim().replace(/[ ()-]/g, "") : co.customer.phone.trim(), email: co.customer.email.trim(),
+        phone_number: mode === "ukraine" ? co.customer.phone_number.trim().replace(/[ ()-]/g, "") : co.customer.phone_number.trim(), email: co.customer.email.trim(),
         comment: "Book: " + edition + (co.customer.comment.trim() ? "\n\n" + co.customer.comment.trim() : ""),
       };
       var formConfig = mode === "international" ? CHECKOUT.internationalOrderForm : CHECKOUT.ukraineOrderForm;
@@ -1173,6 +1173,7 @@
         answers = {
           firstName: co.customer.firstName.trim(),
           email: co.customer.email.trim(),
+          phone_number: co.customer.phone_number.trim(),
         };
       } else if (mode === "ukraine") {
         answers.city = co.ukrainianDelivery.city.trim();

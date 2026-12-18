@@ -153,10 +153,10 @@ test('delivery fields follow the destination while both printed editions support
   }
 });
 
-test('e-book requires name, surname and email; no shipping summary', () => {
+test('e-book requires name, surname, phone number and email; no shipping summary', () => {
   const s = setup();
   s.select('ebook-UA');
-  assert.deepEqual(s.active(), ['co-email','co-first-name','co-last-name']);
+  assert.deepEqual(s.active(), ['co-email','co-first-name','co-last-name','co-phone']);
   assert.ok(s.get('co-email').required);
   assert.ok(s.get('co-last-name').required);
   assert.equal(s.get('co-first-name').required, true);
@@ -438,7 +438,7 @@ test('international printed orders map every country and address field to the in
   }
 });
 
-test('e-books require surname for payment and send order ID, first name and email to their form', async () => {
+test('e-books require surname for payment and send order ID, first name, email and phone to their form', async () => {
   for (const language of ['UA', 'EN']) {
     const s = setup(language);
     fillUkraine(s);
@@ -463,13 +463,52 @@ test('e-books require surname for payment and send order ID, first name and emai
     const request = s.requests[0];
     assert.equal(request.url, 'https://docs.google.com/forms/d/e/1FAIpQLScMnV-1EPRyRzQu14mLskPbQNe2lI2omj1C5uZv6ZAOq1csFw/formResponse');
     assertAnswers(request, {
-      '307735541': 'Anna', '2044579426': 'reader@example.com',
+      '307735541': 'Anna', '2044579426': 'reader@example.com', '1332984239': '+380 (50) 123-45-67',
     });
-    assert.deepEqual([...request.options.body.keys()].sort(), ['entry.2044579426', 'entry.307735541', 'entry.777020657']);
+    assert.deepEqual([...request.options.body.keys()].sort(), ['entry.1332984239', 'entry.2044579426', 'entry.307735541', 'entry.777020657']);
     assert.equal(request.options.body.get('entry.777020657'), s.get('payment-order-id').textContent);
     assert.equal(s.get('payment-surname').textContent, 'Reader');
     assert.equal(s.opened.length, 0);
   }
+});
+
+test('phone_number is required for every checkout mode in both languages', async () => {
+  for (const language of ['UA', 'EN']) {
+    for (const mode of ['ukraine', 'international', 'ebook']) {
+      const s = setup(language);
+      fillUkraine(s);
+      if (mode === 'ebook') s.select('ebook-UA');
+      if (mode === 'international') {
+        s.change('co-country', 'PL');
+        s.change('co-city', 'Warsaw');
+        s.change('co-street', 'Test street');
+        s.change('co-building', '1');
+      }
+      assert.equal(s.get('co-phone').name, 'phone_number');
+      assert.ok(s.get('co-phone').required && !s.get('co-phone').disabled);
+      s.change('co-phone', '   ');
+      await s.proceed();
+      assert.equal(s.requests.length, 0);
+      assert.equal(s.document.activeElement.id, 'co-phone');
+      assert.ok(error(s, 'co-phone'));
+    }
+  }
+});
+
+test('e-book trims phone_number and resubmits when the number changes', async () => {
+  const s = setup('EN');
+  fillUkraine(s);
+  s.select('ebook-UA');
+  s.change('co-phone', ' +48 (123) 456-789 ');
+  await s.proceed();
+  assert.equal(s.requests.length, 1);
+  assertAnswers(s.requests[0], { '1332984239': '+48 (123) 456-789' });
+  assert.equal(s.requests[0].options.body.has('entry.null'), false);
+  assert.equal(s.requests[0].options.body.has('entry.undefined'), false);
+  s.change('co-phone', '+48123456780');
+  await s.proceed();
+  assert.equal(s.requests.length, 2);
+  assertAnswers(s.requests[1], { '1332984239': '+48123456780' });
 });
 
 test('submission locks duplicate clicks; edits during sending remain ready for a new submission', async () => {
@@ -758,6 +797,7 @@ test('e-book can be ordered at 20 EUR without choosing a delivery country', asyn
   s.change('co-first-name', 'Anna');
   s.change('co-last-name', 'Reader');
   s.change('co-email', 'reader@example.com');
+  s.change('co-phone', '+48123456789');
   await s.proceed();
   assert.equal(s.requests.length, 1);
   assert.ok(s.requests[0].url.includes('1FAIpQLScMnV-1EPRyRzQu14mLskPbQNe2lI2omj1C5uZv6ZAOq1csFw'));
